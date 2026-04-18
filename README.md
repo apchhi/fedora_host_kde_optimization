@@ -1,183 +1,251 @@
-Вот готовый файл README.md, адаптированный под GitHub. Текст переведен на русский язык, технические команды оформлены в соответствующие блоки кода, а структура оптимизирована для удобного чтения в репозитории.
+## Fedora KDE — оптимизация под лёгкий хост
 
-# Fedora KDE → Легковесный хост (Руководство по оптимизации)
-«Чистая, минималистичная и контролируемая настройка Fedora KDE для архитектуры с приоритетом контейнеров и изоляцией на базе VM»
----## 📌 Цель
-Трансформировать стандартную систему Fedora KDE в:- ⚙️ Легковесный хост.- 🔐 Систему с уменьшенной поверхностью атаки.- 🧩 Базу для контейнеров (Podman / Distrobox).- 🖥 Базу для виртуальных машин (KVM/QEMU).- 🎯 Предсказуемую среду без лишнего «фонового шума».
----## 🧠 Философия архитектуры
-**Хост (Fedora KDE)**
-├── Минимальные системные службы
-├── Чистый KDE (без PIM / индексации)
-├── SELinux + firewalld
-├── **Podman / Distrobox** (DEV / DIRTY зоны)
-└── **VM** (CLEAN зона)
----## 📊 Результат (после оптимизации)
+«Превращение стандартной Fedora KDE в минимальный, контролируемый хост для архитектуры: контейнеры + виртуальные машины»
 
-| Метрика | До | После |
-| :--- | :--- | :--- |
-| RAM (простой) | ~3.4 GB | ~1.8 GB |
-| Фоновые службы | Много | Минимум |
-| Akonadi / MariaDB | Присутствуют | Удалены |
-| Индексация KDE | Включена | Выключена |
----## ⚙️ Этап 1 — Отключение системных служб### ❌ Отключение ABRT (отчеты об ошибках)```bash
+---
+
+## Цель
+
+Получить систему:
+
+- **Лёгкую** (минимум RAM и сервисов)  
+- **С минимальной поверхностью атаки**  
+- **Базу под Podman / Distrobox**  
+- **Базу под KVM/QEMU (виртуалки)**  
+- **Предсказуемое поведение** (без фонового мусора)
+
+---
+
+## Архитектурная идея
+
+Host (Fedora KDE)  
+├── Минимальные systemd сервисы  
+├── Чистый KDE (без PIM / индексации)  
+├── SELinux + firewalld  
+├── Podman / Distrobox (DEV / DIRTY)  
+└── VM (CLEAN зона)
+
+---
+
+## Результат
+
+| Параметр | До | После |
+|---|---:|---:|
+| RAM (idle) | ~3.4 GB | ~1.8 GB |
+| Фоновые сервисы | много | минимально |
+| Akonadi / MariaDB | есть | удалены |
+| Индексация KDE | включена | отключена |
+
+---
+
+## Этап 1 — отключение сервисов
+
+Отключение ABRT (сбор ошибок)
+```bash
 sudo systemctl disable --now abrtd.service
 sudo systemctl disable --now abrt-journal-core.service
 sudo systemctl disable --now abrt-oops.service
 sudo systemctl disable --now abrt-xorg.service
 sudo systemctl disable --now abrt-vmcore.service
+```
 
-## ❌ Отключение ожидания сети при загрузке
-
+Убираем задержку загрузки сети
+```bash
 sudo systemctl disable --now NetworkManager-wait-online.service
+```
 
-## ❌ Отключение Avahi (mDNS)
-
+Отключаем Avahi (mDNS)
+```bash
 sudo systemctl disable --now avahi-daemon.service
 sudo systemctl disable --now avahi-daemon.socket
+```
 
-## ❌ Отключение CUPS (печать)
-
+Отключаем печать (CUPS)
+```bash
 sudo systemctl disable --now cups.service
 sudo systemctl disable --now cups.socket
+```
 
-## ❌ Отключение неиспользуемых служб
-
+Отключаем лишние сервисы
+```bash
 sudo systemctl disable --now gssproxy.service
 sudo systemctl disable --now tuned.service tuned-ppd.service
 sudo systemctl disable --now switcheroo-control.service
 sudo systemctl disable --now mcelog.service
 sudo systemctl disable --now smartd.service
+```
 
-## ❌ Маскировка автоактивируемых служб
-
+Жёсткое отключение авто-сервисов (mask)
+```bash
 sudo systemctl mask passim.service
 sudo systemctl mask fwupd.service
+```
 
-## ❌ Удаление остатков гостевых дополнений VM
-
+Удаляем хвосты виртуалок
+```bash
 sudo systemctl disable --now vboxservice.service
 sudo systemctl disable --now vmtoolsd.service
 sudo systemctl disable --now vgauthd.service
+```
 
-## ❌ Удаление служб Live-инсталлятора
-
+Удаляем live installer
+```bash
 sudo systemctl disable --now livesys.service livesys-late.service
+```
 
-------------------------------
-## 🧠 Этап 2 — Очистка KDE## ❌ Отключение Baloo (индексатор файлов)
+---
 
+## Этап 2 — очистка KDE
+
+Отключаем Baloo (индексация файлов)
+```bash
 systemctl --user stop kde-baloo.service
 systemctl --user disable kde-baloo.service
 rm -rf ~/.local/share/baloo
+```
 
-## ❌ Отключение KDE Activities
-
+Отключаем Activities
+```bash
 systemctl --user mask plasma-kactivitymanagerd.service
+```
 
-## ❌ Очистка автозагрузки
-
+Убираем автозапуск лишнего
+```bash
 mkdir -p ~/.config/autostart
+
 for f in \
   org.kde.discover.notifier.desktop \
   org.kde.kalendarac.desktop \
   sealertauto.desktop \
-  geoclue-demo-agent.desktopdo
+  geoclue-demo-agent.desktop
+do
   cp /etc/xdg/autostart/$f ~/.config/autostart/
-  echo "Hidden=true" >> ~/.config/autostart/$fdone
+  echo "Hidden=true" >> ~/.config/autostart/$f
+done
+```
 
-------------------------------
-## 💣 Этап 3 — Удаление KDE PIM (Akonadi)## ❌ Полное удаление стека PIM
+---
 
+## Этап 3 — удаление KDE PIM (Akonadi)
+
+Полное удаление
+```bash
 sudo dnf remove akonadi* kdepim* kmail korganizer kontact
+```
 
-🔥 Что будет удалено:
+Что удаляется
 
-* Сервер Akonadi.
-* Почта KDE (KMail).
-* Календарь и Контакты.
-* Бэкенд MariaDB.
-* Сопутствующие фоновые процессы.
+- Akonadi (сервер)  
+- KMail  
+- Календарь  
+- Контакты  
+- MariaDB  
+- Фоновые демоны
 
-📉 Эффект:
+Эффект
 
-* Экономия от 300 до 800 МБ RAM.
-* Минус 10+ активных процессов.
-* Отсутствие фоновой базы данных.
+- -300 → -800 MB RAM  
+- -10+ процессов  
+- Удаление фоновой БД
 
-------------------------------
-## 🔧 Этап 4 — Опциональные правки KDE## ❌ Отключение специальных возможностей (Accessibility)
+---
 
+## Этап 4 — доп. оптимизация
+
+Отключаем accessibility
+```bash
 cp /etc/xdg/autostart/kaccess.desktop ~/.config/autostart/
 echo "Hidden=true" >> ~/.config/autostart/kaccess.desktop
+```
 
-## ⚠️ Что стоит оставить (на ваше усмотрение)
+Что оставляем
 
 | Компонент | Решение |
 |---|---|
-| Bluetooth | Оставить (для ручного использования) |
-| KDE Connect | Оставить |
-| PipeWire | Оставить |
-| firewalld | Оставить |
-| SELinux | Оставить |
+| Bluetooth | оставить |
+| KDE Connect | оставить |
+| PipeWire | оставить |
+| firewalld | оставить |
+| SELinux | оставить |
 
-------------------------------
-## 🔐 Базовая безопасность
-✔ Включено:
+---
 
-* SELinux (режим enforcing).
-* firewalld.
-* Минимум активных служб.
-* Отсутствие ненужных сетевых демонов.
+## Безопасность
 
-❗ Удалено:
+Включено
 
-* Avahi.
-* ABRT.
-* Службы PIM.
-* Службы индексации.
+- SELinux (enforcing)  
+- firewalld  
+- минимум сервисов
 
-------------------------------
-## 🧠 Итоговая роль системы
-Задачи хоста:
+Убрано
 
-* ✔ Запуск контейнеров.
-* ✔ Запуск виртуальных машин.
-* ✔ Минималистичный GUI.
-* ✔ Стабильная база.
+- Avahi  
+- ABRT  
+- KDE PIM  
+- Индексация
+
+---
+
+## Роль системы
+
+Хост используется для:
+
+- запуск контейнеров  
+- запуск VM  
+- базовой работы
 
 НЕ используется для:
 
-* ❌ Прямой разработки (используйте контейнеры).
-* ❌ Небезопасного серфинга.
-* ❌ Тяжелых рабочих нагрузок вне изоляции.
+- разработки напрямую  
+- опасного серфинга  
+- тяжёлых задач
 
-------------------------------
-## 🧩 Следующий шаг (Архитектура)
-Рекомендуемая схема использования:
-Хост (Fedora KDE)
-│
-├── Distrobox (DEV)
-│ └── VS Code
-│
-├── Podman (DIRTY)
-│ └── Браузер
-│
-└── VM (CLEAN)
-└── Конфиденциальные задачи
-------------------------------
-## ⚠️ Важные примечания
+---
 
-* ❗ Контейнеры ≠ Изоляция уровня VM: Контейнеры используют общее ядро. Для задач с высоким уровнем доверия используйте виртуальные машины.
-* ❗ Рабочие столы KDE ≠ Безопасность: Это лишь разделение интерфейса, а не изоляция процессов.
+## Архитектура дальше
 
-------------------------------
-## 🚀 Резюме
+Рекомендуемая схема:
 
-* ✔ Система очищена.
-* ✔ Потребление RAM снижено.
-* ✔ Количество служб минимизировано.
-* ✔ KDE оптимизирован.
-* ✔ Система готова к работе в качестве модульной архитектуры.
+Host (Fedora KDE)  
+│  
+├── Distrobox (DEV)  
+│     └── VS Code  
+│  
+├── Podman (DIRTY)  
+│     └── браузер  
+│  
+└── VM (CLEAN)  
+      └── безопасная работа
 
-------------------------------
+---
 
+## Важно
+
+Контейнер ≠ VM
+
+- контейнеры делят ядро  
+- VM — полноценная изоляция
+
+KDE Workspace ≠ безопасность
+
+- только визуальное разделение  
+- не изоляция
+
+---
+
+## Итог
+
+- система очищена  
+- RAM снижена  
+- сервисы минимизированы  
+- KDE оптимизирован  
+- готова под контейнеры и VM
+
+---
+
+## Статус
+
+✔ Хост готов для модульной архитектуры
+
+---
